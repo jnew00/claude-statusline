@@ -1,198 +1,59 @@
-# Claude Plan Usage Fetcher
+# claude-statusline
 
-Fetches Claude plan usage percentages from the Anthropic OAuth API and serves them for statuslines.
+A two-row statusline for Claude Code: model and reasoning effort, context usage, working
+directory with git status, and Claude Code version with an update indicator.
 
-**Much simpler than web scraping!** No browser, no sessions, just a direct API call using your existing Claude Code credentials.
-
-## Prerequisites
-
-You must have Claude Code CLI authenticated:
-```bash
-claude auth login
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ MODEL    Opus 5.5 · high                                CONTEXT  49.2k / 1.0M (4.9%)             │
+│ PATH     ~/Development/claude-statusline  main (?2)     VERSION  2.1.183 ↑2.1.336                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-This creates `~/.cli-proxy-api/claude-{email}.json` which contains the OAuth token.
+- **Effort** comes from the session payload (`.effort.level`, so `/effort` shows up at once),
+  falling back to `effortLevel` in `~/.claude/settings.json`. Colored by tier: off dim, low
+  white, medium green, high yellow, xhigh orange, max red.
+- **Git** shows the branch and counts of untracked (`?`), staged (`+`) and modified (`~`)
+  files, cached per directory for 5 seconds in `/tmp/claude-statusline-git-<hash>.cache`.
+- **Update indicator** (`↑<version>`, yellow) appears when
+  `https://downloads.claude.ai/claude-code-releases/latest` is newer than the running version.
+  It's fetched in the background and cached for an hour in `/tmp/claude-statusline-ccver-cache`,
+  so it never blocks a render.
 
-## Quick Start
+## Requirements
 
-### One-time fetch
-```bash
-cd ~/Development/claude-statusline
-npm run dev
-```
+macOS (the scripts use BSD `stat -f`), `bash`, `jq`, `bc`, `git`, `curl`.
 
-Output written to: `~/.claude/plan-usage.json`
+## Install
 
-### Run as daemon (refreshes every 10 minutes)
-```bash
-npm run dev -- --daemon
-```
-
-### Custom refresh interval (5 minutes)
-```bash
-npm run dev -- --daemon --interval 300
-```
-
-## Auto-Start on Login (macOS) ✅
-
-The service is configured to run automatically on startup via LaunchAgent.
-
-### Setup (Already Done!)
-
-The LaunchAgent is installed at:
-- `~/Library/LaunchAgents/com.claude.plan-usage.plist`
-
-It will:
-- ✅ Start automatically on login
-- ✅ Restart automatically if it crashes
-- ✅ Refresh usage data every 5 minutes
-- ✅ Survive computer restarts
-
-### Management Commands
-
-```bash
-cd ~/Development/claude-statusline
-
-# Check status
-./manage.sh status
-
-# Start/stop/restart
-./manage.sh start
-./manage.sh stop
-./manage.sh restart
-
-# View logs
-./manage.sh logs      # Last 20 lines
-./manage.sh tail      # Follow in real-time
-
-# View current data
-./manage.sh data
-```
-
-### File Locations
-
-- **Output Data:** `~/.claude/plan-usage.json` (updated every 5 min)
-- **Logs:** `~/.claude/plan-usage.log`
-- **Error Logs:** `~/.claude/plan-usage.error.log`
-
-### Verify It Survives Reboot
-
-1. Restart your Mac
-2. After login, run: `./manage.sh status`
-3. Should show "✓ Service is running"
-
-## Output Format
+Point `statusLine` in `~/.claude/settings.json` at the wrapper:
 
 ```json
-{
-  "five_hour_percent": 92,
-  "weekly_percent": 99,
-  "sonnet_percent": 90,
-  "opus_percent": null,
-  "extra_percent": -4,
-  "resets_in": "4h 21m",
-  "resets_in_minutes": 265,
-  "fetched_at": "2026-01-29T14:38:11.920Z",
-  "email": "you@gmail.com"
+"statusLine": {
+  "type": "command",
+  "command": "/path/to/claude-statusline/statusline-wrapped.sh",
+  "refreshInterval": 1
 }
 ```
 
-## Statusline Integration
+## Files
 
-Your Claude Code statusline script can read from `~/.claude/plan-usage.json`:
+- `statusline-with-usage.sh`: the HUD.
+- `statusline-wrapped.sh`: entry point `settings.json` calls; `exec`s the HUD. Keep it at
+  a stable path so the HUD can be swapped behind it.
+- `statusline.sh`: single-line fallback (`MODEL · CONTEXT · effort`) for when the multi-line
+  box truncates or jitters (Claude Code v2.1.112+ cli-truncate regression, issue #37522).
 
-```bash
-#!/bin/bash
-USAGE_FILE="$HOME/.claude/plan-usage.json"
-
-if [ -f "$USAGE_FILE" ]; then
-    five_hour=$(jq -r '.five_hour_percent // "?"' "$USAGE_FILE")
-    weekly=$(jq -r '.weekly_percent // "?"' "$USAGE_FILE")
-    resets=$(jq -r '.resets_in // "?"' "$USAGE_FILE")
-    echo "5h:${five_hour}% wk:${weekly}% (${resets})"
-else
-    echo "No usage data"
-fi
-```
-
-**Simple one-liner:**
-```bash
-jq -r '"5h:\(.five_hour_percent)% wk:\(.weekly_percent)%"' ~/.claude/plan-usage.json
-```
-
-## Building
+## Testing a render
 
 ```bash
-npm run build
+rm -f /tmp/claude-statusline-git-*.cache
+P='{"model":{"display_name":"Opus 5.5"},"version":"2.1.183","effort":{"level":"high"},"workspace":{"current_dir":"'$PWD'","project_dir":"'$PWD'"},"context_window":{"context_window_size":1000000,"current_usage":{"input_tokens":1200,"cache_creation_input_tokens":3000,"cache_read_input_tokens":45000,"output_tokens":800}}}'
+echo "$P" | ./statusline-with-usage.sh
 ```
 
-Compiled output in `dist/` directory.
-
-## How It Works
-
-1. Reads OAuth token from `~/.cli-proxy-api/claude-{email}.json`
-2. Calls `https://api.anthropic.com/api/oauth/usage`
-3. Calculates remaining percentages (100 - utilization)
-4. Writes to `~/.claude/plan-usage.json`
-
-No browser automation, no cookies, no sessions to manage!
-
-## Troubleshooting
-
-### Service not running after reboot
-
-```bash
-# Check if LaunchAgent loaded
-launchctl list | grep claude
-
-# Manually load
-launchctl load ~/Library/LaunchAgents/com.claude.plan-usage.plist
-
-# Check logs
-./manage.sh logs
-```
-
-### "No Claude auth files found"
-
-You need to authenticate with Claude Code CLI first:
-```bash
-claude auth login
-```
-
-### Token expired
-
-Claude Code OAuth tokens expire after ~1 hour. Re-authenticate:
-```bash
-claude auth login
-./manage.sh restart
-```
-
-## Migration from v1 (Playwright)
-
-**v2 is MUCH simpler:**
-
-| Feature | v1 (Playwright) | v2 (OAuth API) |
-|---------|----------------|----------------|
-| Dependencies | Playwright + browser | None (just Node.js) |
-| Setup | VNC, Docker, manual login | Just `claude auth login` |
-| Startup time | ~30 seconds | Instant |
-| Maintenance | Session expires, UI breaks | Token auto-refreshed |
-| Cloudflare | ❌ Blocked | ✅ Works |
-
-**To migrate:**
-1. ✅ Already done - new code is in place
-2. ✅ LaunchAgent configured
-3. ✅ Service running automatically
-
-## Benefits
-
-- ✅ No Playwright dependency (saved 3 packages)
-- ✅ No browser automation needed
-- ✅ No login sessions to maintain
-- ✅ Instant startup (was ~30s before)
-- ✅ Works with Cloudflare (direct API)
-- ✅ Survives reboots automatically
-- ✅ Simpler codebase (348 lines vs 650+)
+Run `git config core.hooksPath .githooks` once per clone to enable the gitleaks pre-commit
+hook.
 
 ## License
 

@@ -2,419 +2,59 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "claude-statusline HUD render chain",
-    "output": ".archify/architecture-claude-statusline-overview-20261003-200616/claude-statusline-overview.html",
+    "title": "claude-statusline HUD render path",
+    "output": ".archify/architecture-claude-statusline-overview-20261203-171928/claude-statusline-overview.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "git@github.com:jnew00/claude-statusline.git",
-      "revision": "bfad2e673995cb717c04b701e593bc3a087735b3",
+      "revision": "f4d516dab552cbb11c8df45d0cf090de0924e978",
       "link_mode": "local-only"
     }
   },
+  "layout": { "mode": "auto" },
   "components": [
-    {
-      "id": "cc",
-      "type": "external",
-      "label": "Claude Code",
-      "sublabel": "one statusLine.command",
-      "pos": [
-        40,
-        200
-      ],
-      "size": [
-        150,
-        64
-      ],
+    { "id": "cc", "type": "external", "label": "Claude Code", "sublabel": "statusLine.command, every 1s",
+      "sources": [ { "path": "statusline-with-usage.sh", "line": 5, "label": "session JSON on stdin" } ] },
+    { "id": "wrapper", "type": "backend", "label": "statusline-wrapped.sh", "sublabel": "settings.json entry point",
+      "sources": [ { "path": "statusline-wrapped.sh", "line": 3, "end_line": 4, "label": "exec to HUD" } ] },
+    { "id": "hud", "type": "backend", "label": "statusline-with-usage.sh", "sublabel": "HUD, bash + jq",
       "sources": [
-        {
-          "path": "CLAUDE.md",
-          "line": 43,
-          "end_line": 44,
-          "label": "single statusLine slot"
-        },
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 6,
-          "end_line": 7,
-          "label": "session JSON on stdin"
-        }
-      ]
-    },
-    {
-      "id": "adapter",
-      "type": "external",
-      "label": "Kickbacks adapter",
-      "sublabel": "node, prints ad on top",
-      "pos": [
-        260,
-        200
-      ],
-      "size": [
-        160,
-        64
-      ],
+        { "path": "statusline-with-usage.sh", "line": 45, "end_line": 47, "label": "parse payload" },
+        { "path": "statusline-with-usage.sh", "line": 149, "end_line": 175, "label": "draw two-row box" } ] },
+    { "id": "settings", "type": "database", "label": "settings.json", "sublabel": "effortLevel fallback",
+      "sources": [ { "path": "statusline-with-usage.sh", "line": 132, "end_line": 133, "label": "payload effort, else effortLevel" } ] },
+    { "id": "gitcache", "type": "database", "label": "Git status cache", "sublabel": "/tmp, per dir, 5s",
+      "sources": [ { "path": "statusline-with-usage.sh", "line": 83, "end_line": 84, "label": "cache path and staleness" } ] },
+    { "id": "git", "type": "external", "label": "git CLI", "sublabel": "branch and file counts",
+      "sources": [ { "path": "statusline-with-usage.sh", "line": 90, "end_line": 100, "label": "git -C when stale" } ] },
+    { "id": "vercache", "type": "database", "label": "Version cache", "sublabel": "/tmp, 1h",
       "sources": [
-        {
-          "path": "CLAUDE.md",
-          "line": 43,
-          "end_line": 50,
-          "label": "adapter owns the slot"
-        }
-      ]
-    },
-    {
-      "id": "prev",
-      "type": "database",
-      "label": "PREV chain file",
-      "sublabel": "cli-prev-statusline.json",
-      "pos": [
-        260,
-        340
-      ],
-      "size": [
-        160,
-        60
-      ],
-      "sources": [
-        {
-          "path": "CLAUDE.md",
-          "line": 49,
-          "end_line": 50,
-          "label": "PREV capture"
-        },
-        {
-          "path": "CLAUDE.md",
-          "line": 67,
-          "end_line": 71,
-          "label": "must name the wrapper"
-        }
-      ]
-    },
-    {
-      "id": "wrapper",
-      "type": "backend",
-      "label": "statusline-wrapped.sh",
-      "sublabel": "stable chain target",
-      "pos": [
-        490,
-        200
-      ],
-      "size": [
-        160,
-        64
-      ],
-      "sources": [
-        {
-          "path": "statusline-wrapped.sh",
-          "line": 1,
-          "end_line": 4,
-          "label": "exec to HUD"
-        }
-      ]
-    },
-    {
-      "id": "hud",
-      "type": "backend",
-      "label": "HUD script",
-      "sublabel": "statusline-with-usage.sh",
-      "pos": [
-        730,
-        200
-      ],
-      "size": [
-        170,
-        64
-      ],
-      "tag": "bash + jq",
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 78,
-          "end_line": 104,
-          "label": "parse payload"
-        },
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 251,
-          "end_line": 304,
-          "label": "draw boxes"
-        }
-      ]
-    },
-    {
-      "id": "codebacks",
-      "type": "database",
-      "label": "Codebacks state",
-      "sublabel": "~/.codebacks/state",
-      "pos": [
-        730,
-        60
-      ],
-      "size": [
-        170,
-        60
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 106,
-          "end_line": 113,
-          "label": "earnedCents / totalCents"
-        }
-      ]
-    },
-    {
-      "id": "keychain",
-      "type": "security",
-      "label": "macOS keychain",
-      "sublabel": "OAuth access token",
-      "pos": [
-        490,
-        60
-      ],
-      "size": [
-        160,
-        60
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 199,
-          "end_line": 204,
-          "label": "get_token"
-        }
-      ]
-    },
-    {
-      "id": "cache",
-      "type": "database",
-      "label": "Usage cache",
-      "sublabel": "/tmp, 60s TTL",
-      "pos": [
-        730,
-        340
-      ],
-      "size": [
-        170,
-        60
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 192,
-          "end_line": 197,
-          "label": "cache read"
-        },
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 226,
-          "label": "cache write"
-        }
-      ]
-    },
-    {
-      "id": "git",
-      "type": "external",
-      "label": "git CLI",
-      "sublabel": "branch and status",
-      "pos": [
-        490,
-        340
-      ],
-      "size": [
-        160,
-        60
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 136,
-          "end_line": 149,
-          "label": "git -C, 5s cache"
-        }
-      ]
-    },
-    {
-      "id": "usage",
-      "type": "cloud",
-      "label": "Anthropic usage API",
-      "sublabel": "/api/oauth/usage",
-      "pos": [
-        1010,
-        200
-      ],
-      "size": [
-        170,
-        64
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 221,
-          "end_line": 225,
-          "label": "Bearer GET"
-        }
-      ]
-    },
-    {
-      "id": "releases",
-      "type": "cloud",
-      "label": "Release feed",
-      "sublabel": "downloads.claude.ai",
-      "pos": [
-        1010,
-        340
-      ],
-      "size": [
-        170,
-        60
-      ],
-      "sources": [
-        {
-          "path": "statusline-with-usage.sh",
-          "line": 159,
-          "end_line": 164,
-          "label": "background curl, 1h cache"
-        }
-      ]
-    }
+        { "path": "statusline-with-usage.sh", "line": 106, "label": "cache path" },
+        { "path": "statusline-with-usage.sh", "line": 118, "label": "latest read" } ] },
+    { "id": "releases", "type": "cloud", "label": "Release feed", "sublabel": "downloads.claude.ai",
+      "sources": [ { "path": "statusline-with-usage.sh", "line": 114, "label": "background curl" } ] }
   ],
   "boundaries": [
-    {
-      "kind": "region",
-      "label": "Local machine (Jason's Mac)",
-      "wraps": [
-        "cc",
-        "adapter",
-        "prev",
-        "wrapper",
-        "hud",
-        "codebacks",
-        "keychain",
-        "cache",
-        "git"
-      ]
-    },
-    {
-      "kind": "security-group",
-      "label": "Kickbacks-owned (~/.vibe-ads)",
-      "wraps": [
-        "adapter",
-        "prev"
-      ]
-    }
+    { "kind": "region", "label": "Local Mac", "wraps": ["cc", "wrapper", "hud", "settings", "gitcache", "git", "vercache"] }
   ],
   "connections": [
-    {
-      "id": "cc-to-adapter",
-      "from": "cc",
-      "to": "adapter",
-      "label": "session JSON",
-      "variant": "emphasis"
-    },
-    {
-      "id": "adapter-to-prev",
-      "from": "adapter",
-      "to": "prev",
-      "label": "reads PREV",
-      "variant": "dashed"
-    },
-    {
-      "id": "adapter-to-wrapper",
-      "from": "adapter",
-      "to": "wrapper",
-      "label": "chains",
-      "variant": "emphasis"
-    },
-    {
-      "id": "wrapper-to-hud",
-      "from": "wrapper",
-      "to": "hud",
-      "label": "exec",
-      "variant": "emphasis",
-      "fromSide": "right",
-      "toSide": "left"
-    },
-    {
-      "id": "hud-to-codebacks",
-      "from": "hud",
-      "to": "codebacks",
-      "label": "reads earnings",
-      "variant": "dashed"
-    },
-    {
-      "id": "hud-to-keychain",
-      "from": "hud",
-      "to": "keychain",
-      "label": "token",
-      "variant": "security",
-      "fromSide": "top",
-      "toSide": "right"
-    },
-    {
-      "id": "hud-to-cache",
-      "from": "hud",
-      "to": "cache",
-      "label": "read/write",
-      "variant": "dashed"
-    },
-    {
-      "id": "hud-to-git",
-      "from": "hud",
-      "to": "git",
-      "label": "status",
-      "variant": "dashed",
-      "fromSide": "bottom",
-      "toSide": "right"
-    },
-    {
-      "id": "hud-to-usage",
-      "from": "hud",
-      "to": "usage",
-      "label": "HTTPS GET",
-      "variant": "security"
-    },
-    {
-      "id": "hud-to-releases",
-      "from": "hud",
-      "to": "releases",
-      "label": "bg curl",
-      "variant": "dashed"
-    }
+    { "id": "cc-to-wrapper", "from": "cc", "to": "wrapper", "label": "session JSON", "variant": "emphasis" },
+    { "id": "wrapper-to-hud", "from": "wrapper", "to": "hud", "label": "exec", "variant": "emphasis" },
+    { "id": "hud-to-settings", "from": "hud", "to": "settings", "label": "effort fallback", "variant": "dashed" },
+    { "id": "hud-to-gitcache", "from": "hud", "to": "gitcache", "label": "read/write", "variant": "dashed" },
+    { "id": "hud-to-git", "from": "hud", "to": "git", "label": "status when stale", "variant": "dashed" },
+    { "id": "hud-to-vercache", "from": "hud", "to": "vercache", "label": "read/write", "variant": "dashed" },
+    { "id": "hud-to-releases", "from": "hud", "to": "releases", "label": "bg curl, hourly", "variant": "dashed" }
   ],
   "cards": [
-    {
-      "dot": "cyan",
-      "title": "Primary path",
-      "items": [
-        "Claude Code runs the one statusLine.command with session JSON",
-        "Kickbacks adapter prints its ad, then runs the PREV target",
-        "Wrapper execs the HUD, which draws the two boxes to stdout"
-      ]
-    },
-    {
-      "dot": "amber",
-      "title": "Chain traps",
-      "items": [
-        "settings.json must point at the substituted ~/.vibe-ads adapter, not the .asset.mjs template",
-        "PREV must name the wrapper, never the adapter (self-spawn guard)"
-      ]
-    },
-    {
-      "dot": "rose",
-      "title": "Trust",
-      "items": [
-        "OAuth token comes from the keychain, falls back to ~/.claude/.credentials.json, then cli-proxy files",
-        "Third-party tools (Kickbacks, Codebacks) own their files; the HUD only reads"
-      ]
-    },
-    {
-      "dot": "slate",
-      "title": "Not in this path",
-      "items": [
-        "src/claude-plan-usage.ts is a separate daemon writing ~/.claude/plan-usage.json",
-        "docker/ holds a legacy Playwright scraper setup"
-      ]
-    }
+    { "dot": "cyan", "title": "Primary path", "items": [
+      "Claude Code runs statusLine.command with the session JSON every second",
+      "The wrapper execs the HUD, which prints the two-row box to stdout" ] },
+    { "dot": "amber", "title": "Never block a render", "items": [
+      "git status is cached per directory for 5s",
+      "The release check runs in the background and is cached for an hour" ] },
+    { "dot": "slate", "title": "Not in this path", "items": [
+      "statusline.sh is a single-line fallback for the v2.1.112+ truncation regression",
+      "Ad tools and usage gauges were removed in 2026" ] }
   ]
 }
